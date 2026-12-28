@@ -1,7 +1,11 @@
 # Troubleshooting
 
-- **No run appears:** check the repository webhook delivery, relay host and GitHub CLI authentication.
-  Redeliver a failed event from the repository webhook settings.
+- **No run appears:** check the webhook delivery, Cloudflare Worker and GitHub App installation.
+  Redeliver a failed event from repository settings. For a 202 response, inspect the relay queue and dispatch errors first.
+- **Pending persists:** compare the latest commit with the validation log. Check for queued jobs, cancellation or a failed report. Reopen the PR or push a new commit to trigger a fresh run.
+- **Red run but green PR status:** check the advisory review job. Only the selected test suite determines the PR check. Check the conversation for the actual comment.
+- **UI deployment stopped:** check Workers Builds logs and the exact merge SHA. Confirm the owner merge, successful master status, matching central validation log and both test jobs.
+- **Restore failure:** inspect the alert for the database and reason. Confirm the latest daily dump exists, is under 24 hours old and the read token covers its bucket. Use the central manual restore workflow to retest after correcting the cause.
 - **Run fails at validate:** the log names the rule that failed (allowlisted repo, SHA format, refs, PR or
   push rules). A push must name the repo's default branch.
 - **Status step fails with 403:** `CI_STATUS_TOKEN` needs Commit statuses: write and Pull requests: read,

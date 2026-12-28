@@ -1,5 +1,10 @@
 # reelcast-ci
 
-Centralised CI for private ReelCast repositories. Workflows only: no application source lives here.
+Public GitHub Actions workflows for the three private ReelCast repositories. Start with [pipeline inventory and event flow](docs/architecture.md) or [live runs](https://github.com/reelcastindia-com/reelcast-ci/actions).
 
-Design and runbooks: [docs/architecture.md](docs/architecture.md), [docs/setup.md](docs/setup.md), [docs/secrets-and-permissions.md](docs/secrets-and-permissions.md), [docs/onboarding.md](docs/onboarding.md), [docs/troubleshooting.md](docs/troubleshooting.md), [docs/minutes.md](docs/minutes.md).
+- [Setup and verification](docs/setup.md)
+- [Secrets and permissions](docs/secrets-and-permissions.md)
+- [Troubleshooting](docs/troubleshooting.md)
+- [Onboarding](docs/onboarding.md)
+- [Rollout verification](docs/rollout.md)
+- [Runner usage](docs/minutes.md)
