@@ -68,7 +68,8 @@ jobs:
 
   report:
     needs: [validate, api, ui, studio]
-    if: always() && needs.validate.result == 'success'
+    # Skip the report when the run was cancelled (a newer push superseded it), so an old commit gets no status.
+    if: ${{ !cancelled() && needs.validate.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
