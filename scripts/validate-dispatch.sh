@@ -34,5 +34,6 @@ esac
   echo "repo=${REPO}"
   echo "pr_number=${PR_NUMBER}"
   echo "sha=${HEAD_SHA}"
+  echo "base_ref=${BASE_REF}"
 } >> "$GITHUB_OUTPUT"
 echo "Accepted ${REPO} ${kind} ${PR_NUMBER} at ${HEAD_SHA}"

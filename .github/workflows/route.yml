@@ -25,6 +25,7 @@ jobs:
       repo: ${{ steps.check.outputs.repo }}
       pr_number: ${{ steps.check.outputs.pr_number }}
       sha: ${{ steps.check.outputs.sha }}
+      base_ref: ${{ steps.check.outputs.base_ref }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -65,6 +66,21 @@ jobs:
       sha: ${{ needs.validate.outputs.sha }}
     secrets:
       CI_CHECKOUT_TOKEN: ${{ secrets.CI_CHECKOUT_TOKEN }}
+
+  ai-review:
+    # Advisory only: runs on PR events for all three repos, posts a COMMENT review, never blocks a merge.
+    needs: validate
+    if: ${{ needs.validate.result == 'success' && needs.validate.outputs.kind == 'pr' }}
+    uses: ./.github/workflows/ai-review.yml
+    with:
+      key: ${{ needs.validate.outputs.key }}
+      pr_number: ${{ needs.validate.outputs.pr_number }}
+      base_ref: ${{ needs.validate.outputs.base_ref }}
+      sha: ${{ needs.validate.outputs.sha }}
+    secrets:
+      CI_CHECKOUT_TOKEN: ${{ secrets.CI_CHECKOUT_TOKEN }}
+      VERCEL_AI_GATEWAY_API_KEY: ${{ secrets.VERCEL_AI_GATEWAY_API_KEY }}
+      CI_REVIEW_TOKEN: ${{ secrets.CI_REVIEW_TOKEN }}
 
   report:
     needs: [validate, api, ui, studio]
