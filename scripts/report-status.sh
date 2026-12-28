@@ -3,10 +3,16 @@
 # step that sees CI_STATUS_TOKEN (passed as GH_TOKEN). Skips reporting if the PR head has moved on.
 set -euo pipefail
 
-current_head=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq '.head.sha')
-if [[ "$current_head" != "$SHA" ]]; then
-  echo "PR head is now ${current_head}; not reporting for superseded ${SHA}"
-  exit 0
+if [[ "$KIND" == "pr" ]]; then
+  # Skip reporting if the PR head has moved on. A push to main has no PR to check.
+  current_head=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq '.head.sha')
+  if [[ "$current_head" != "$SHA" ]]; then
+    echo "PR head is now ${current_head}; not reporting for superseded ${SHA}"
+    exit 0
+  fi
+  context="ci/${KEY}"
+else
+  context="ci/${KEY}-main"
 fi
 
 case "$KEY" in
@@ -25,7 +31,7 @@ esac
 
 gh api --method POST "repos/${REPO}/statuses/${SHA}" \
   -f state="$state" \
-  -f context="ci/${KEY}" \
+  -f context="$context" \
   -f description="$text" \
   -f target_url="$RUN_URL"
 echo "Reported ${state} for ${REPO} ${SHA}"

@@ -6,7 +6,7 @@ run-name: "${{ github.event.client_payload.repo }} PR #${{ github.event.client_p
 
 on:
   repository_dispatch:
-    types: [reelcast-pr]
+    types: [reelcast-pr, reelcast-push]
 
 permissions:
   contents: read
@@ -21,6 +21,7 @@ jobs:
     timeout-minutes: 3
     outputs:
       key: ${{ steps.check.outputs.key }}
+      kind: ${{ steps.check.outputs.kind }}
       repo: ${{ steps.check.outputs.repo }}
       pr_number: ${{ steps.check.outputs.pr_number }}
       sha: ${{ steps.check.outputs.sha }}
@@ -30,6 +31,7 @@ jobs:
           persist-credentials: false
       - id: check
         env:
+          EVENT_TYPE: ${{ github.event.action }}
           REPO: ${{ github.event.client_payload.repo }}
           PR_NUMBER: ${{ github.event.client_payload.pr_number }}
           HEAD_SHA: ${{ github.event.client_payload.head_sha }}
@@ -77,6 +79,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.CI_STATUS_TOKEN }}
           KEY: ${{ needs.validate.outputs.key }}
+          KIND: ${{ needs.validate.outputs.kind }}
           REPO: ${{ needs.validate.outputs.repo }}
           PR_NUMBER: ${{ needs.validate.outputs.pr_number }}
           SHA: ${{ needs.validate.outputs.sha }}
