@@ -31,7 +31,7 @@ PR event or push to default branch
   -> route.yml validates the payload (repo allowlist, SHA, refs, and PR number or push rules)
   -> the matching reusable workflow checks out the private repo at the exact commit (read-only token)
   -> tests run on GitHub-hosted runners
-  -> report job posts a commit status on the private commit
+  -> report job updates the commit status with the test result
 ```
 
 ## Dispatch payload
@@ -46,7 +46,8 @@ Five fields and nothing else: `repo` (full name), `pr_number` (integer; 0 for a 
 - Push runs post `ci/<repo>-main`, for example `ci/reelcast-ui-main`, on the pushed commit. Nothing is
   checked against a PR head.
 - Run titles show the repo, then `PR #n` or the branch name (`main push` or `master push`).
-- The status is what the private repo can see. No branch protection requires these checks (owner decision).
+- PR checks show pending after validation, before tests start. The final result replaces pending on the same commit and context.
+- GitHub Free for organizations does not support required checks on these private repositories.
 
 ## Concurrency
 
