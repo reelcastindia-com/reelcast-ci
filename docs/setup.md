@@ -1,10 +1,15 @@
 # Setup
 
-1. Create the public repo (done: reelcastindia-com/reelcast-ci).
-2. Set default workflow permissions to read (done).
-3. Create the three tokens in `secrets-and-permissions.md` and store them as secrets.
-4. Add a trigger workflow to each private repo (added only after the tokens exist).
-5. Open a throwaway PR in each private repo. Do not merge it.
-6. Check the status appears on the PR head SHA, then add the context as a required check.
+Current state, 2026-12-28. Every step is done for the three repos.
 
-Status: steps 1-2 done. Steps 3-6 wait for the owner's tokens and approval.
+1. Public repo `reelcastindia-com/reelcast-ci`, created. Default workflow token set to read.
+2. Tokens: `CI_DISPATCH_TOKEN` in each private repo; `CI_CHECKOUT_TOKEN` and `CI_STATUS_TOKEN` in reelcast-ci.
+   `CI_STATUS_TOKEN` needs Commit statuses: write and Pull requests: read, selected on all three repos.
+3. Trigger workflows merged in reelcast-api (#170), reelcast-ui (#82) and reelcast-studio (#56).
+4. Old test workflows removed in reelcast-api (#171) and reelcast-ui (#83). Studio had none.
+5. Verified: PR runs, push runs on each default branch, status posting on PR heads and on default-branch commits.
+6. Branch protection: not configured, by owner decision.
+
+## Adding a repository
+
+See [onboarding.md](onboarding.md).

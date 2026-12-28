@@ -6,44 +6,60 @@ not spend their own minutes on test runs.
 
 ## Repositories
 
-| Key | Repository | Visibility | Tests migrated here |
+| Key | Repository | Default branch | Tests here |
 |---|---|---|---|
-| `reelcast-api` | reelcastindia-com/reelcast-api | private | full suite (checks, node tests, admin frontend, admin e2e) |
-| `reelcast-ui` | reelcastindia-com/reelcast-ui | private | unit tests and Chromium site suite |
-| `reelcast-studio` | reelcastindia-com/reelcast-studio | private | none yet: no workflow exists today (decision pending) |
+| `reelcast-api` | reelcastindia-com/reelcast-api | `main` | full suite: checks, unit and services, admin frontend, admin e2e |
+| `reelcast-ui` | reelcastindia-com/reelcast-ui | `master` | unit tests and Chromium site suite |
+| `reelcast-studio` | reelcastindia-com/reelcast-studio | `main` | python (ruff, mypy, import-linter, pytest, MCP, migrations, OpenAPI), web (types, lint, build), compose smoke test |
+
+The old test workflows in reelcast-api and reelcast-ui were removed once the central pipeline was validated.
+AI review workflows and the restore test stay in their private repos.
+
+## Triggers
+
+Each private repo has one trigger workflow, `ci-dispatch.yml`, and one, `ci-dispatch-main.yml`.
+
+- **Pull requests** (`ci-dispatch.yml`): sends `reelcast-pr` for opened, reopened, synchronized and
+  ready-for-review same-repo, non-draft PRs.
+- **Pushes to the default branch** (`ci-dispatch-main.yml`): sends `reelcast-push` with PR number 0. Also
+  runs by hand (`workflow_dispatch`), but only from a branch that holds the file.
 
 ## Event flow
 
 ```
-private PR event
-  -> trigger workflow in the private repo (on pull_request)
-  -> repository_dispatch to reelcast-ci, payload = five fields only
-  -> reelcast-ci validates payload (repo allowlist, integer PR, 40-hex SHA)
-  -> checkout of the private repo at the exact head SHA (read-only token, persist-credentials false)
-  -> tests run on a GitHub-hosted runner
-  -> status token writes a commit status on the private PR head SHA, linking to the public run
+PR event or push to default branch
+  -> trigger workflow in the private repo
+  -> repository_dispatch to reelcast-ci with five payload fields only
+  -> route.yml validates the payload (repo allowlist, SHA, refs, and PR number or push rules)
+  -> the matching reusable workflow checks out the private repo at the exact commit (read-only token)
+  -> tests run on GitHub-hosted runners
+  -> report job posts a commit status on the private commit
 ```
 
 ## Dispatch payload
 
-Five fields and nothing else: `repo` (full name), `pr_number` (integer), `head_sha` (40 hex),
-`head_ref`, `base_ref`. Secrets are never part of the payload.
+Five fields and nothing else: `repo` (full name), `pr_number` (integer; 0 for a push), `head_sha`
+(40 hex), `head_ref`, `base_ref`. Secrets are never part of the payload.
 
 ## Status reporting
 
-- Context names: `ci/reelcast-api`, `ci/reelcast-ui`, `ci/reelcast-studio`.
-- Each run reports only for its own head SHA. Before reporting, the run checks the PR head is still that
-  SHA; if a newer commit exists, the run reports nothing and exits.
-- Required-check wiring happens in each private repo's branch protection, after a successful test PR.
+- PR runs post `ci/<repo>`, for example `ci/reelcast-api`. Before reporting, the run checks the PR head
+  is still that commit; if a newer commit exists, it reports nothing.
+- Push runs post `ci/<repo>-main`, for example `ci/reelcast-ui-main`, on the pushed commit. Nothing is
+  checked against a PR head.
+- Run titles show the repo, then `PR #n` or the branch name (`main push` or `master push`).
+- The status is what the private repo can see. No branch protection requires these checks (owner decision).
 
 ## Concurrency
 
-`concurrency` group is `ci-<repo>-<pr_number>`, `cancel-in-progress: true`. Parallel PRs run in parallel.
+The group is `ci-<repo>-<pr_number>`, with `cancel-in-progress: true`. Parallel PRs run in parallel. A
+newer push to the same default branch cancels the older one, so superseded runs show as cancelled.
 
 ## Privacy rules
 
 1. No artifacts uploaded from private code. Pass/fail summaries only.
-2. Reporters print test names, counts and file paths, not source lines or assertion dumps.
+2. Pytest and ruff print file names, counts and one-line messages. Vitest and Playwright may print short
+   code excerpts on failure. The owner accepted that.
 3. `persist-credentials: false` on every checkout.
-4. Tokens never printed and never passed to test commands.
+4. Tokens are never printed and never passed to test commands.
 5. Fork PRs are not run.
