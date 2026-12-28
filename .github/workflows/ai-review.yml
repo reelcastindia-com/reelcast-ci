@@ -1,0 +1,75 @@
+# Advisory AI review of a private PR. Runs only on the public runner, for PR events.
+# Reads the diff from the exact PR head and posts one COMMENT review. Never blocks a merge.
+name: AI review (advisory)
+
+on:
+  workflow_call:
+    inputs:
+      key:
+        required: true
+        type: string
+      pr_number:
+        required: true
+        type: string
+      base_ref:
+        required: true
+        type: string
+      sha:
+        required: true
+        type: string
+    secrets:
+      CI_CHECKOUT_TOKEN:
+        required: true
+      VERCEL_AI_GATEWAY_API_KEY:
+        required: true
+      CI_REVIEW_TOKEN:
+        required: false
+  # Test path only: run the review by hand on a branch with the same inputs.
+  workflow_dispatch:
+    inputs:
+      key:
+        required: true
+        type: string
+      pr_number:
+        required: true
+        type: string
+      base_ref:
+        required: true
+        type: string
+      sha:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    # Allowlist the three repos here too, because the manual path skips the route's validation.
+    if: ${{ inputs.key == 'reelcast-api' || inputs.key == 'reelcast-ui' || inputs.key == 'reelcast-studio' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the central scripts
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: central
+      - uses: actions/checkout@v4
+        with:
+          repository: reelcastindia-com/${{ inputs.key }}
+          ref: ${{ inputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+          token: ${{ secrets.CI_CHECKOUT_TOKEN }}
+          path: private-src
+      - name: Run the review
+        working-directory: private-src
+        env:
+          KEY: ${{ inputs.key }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          BASE_REF: ${{ inputs.base_ref }}
+          SHA: ${{ inputs.sha }}
+          VERCEL_AI_GATEWAY_API_KEY: ${{ secrets.VERCEL_AI_GATEWAY_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.CI_REVIEW_TOKEN }}
+        run: python3 "$GITHUB_WORKSPACE/central/scripts/ai-review.py"
