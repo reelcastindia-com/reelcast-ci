@@ -1,0 +1,46 @@
+# Reusable: tests of reelcast-ui at an exact commit. Mirrors tests.yml of that repo.
+# No artifact uploads. Unit reports stay on the runner and are deleted with it.
+name: reelcast-ui tests
+
+on:
+  workflow_call:
+    inputs:
+      sha:
+        required: true
+        type: string
+    secrets:
+      CI_CHECKOUT_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [unit, e2e]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: reelcastindia-com/reelcast-ui
+          ref: ${{ inputs.sha }}
+          token: ${{ secrets.CI_CHECKOUT_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Run public-site unit tests with coverage
+        if: matrix.suite == 'unit'
+        run: npm test -- --reporter=default --reporter=junit --outputFile.junit=reports/unit.xml --coverage --coverage.reporter=lcovonly --coverage.reportsDirectory=reports/coverage
+      - name: Build the public site and run Chromium
+        if: matrix.suite == 'e2e'
+        run: |
+          npx playwright install --with-deps chromium
+          npm run build:e2e
+          npm run test:e2e

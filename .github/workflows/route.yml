@@ -1,0 +1,75 @@
+# Entry point. A private repo sends a repository_dispatch (type reelcast-pr) with five fields.
+# Nothing from the payload is run as a command: values reach shell steps only through env vars.
+name: Route PR test runs
+
+on:
+  repository_dispatch:
+    types: [reelcast-pr]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.client_payload.repo }}-${{ github.event.client_payload.pr_number }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      key: ${{ steps.check.outputs.key }}
+      repo: ${{ steps.check.outputs.repo }}
+      pr_number: ${{ steps.check.outputs.pr_number }}
+      sha: ${{ steps.check.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: check
+        env:
+          REPO: ${{ github.event.client_payload.repo }}
+          PR_NUMBER: ${{ github.event.client_payload.pr_number }}
+          HEAD_SHA: ${{ github.event.client_payload.head_sha }}
+          HEAD_REF: ${{ github.event.client_payload.head_ref }}
+          BASE_REF: ${{ github.event.client_payload.base_ref }}
+        run: bash scripts/validate-dispatch.sh
+
+  api:
+    needs: validate
+    if: needs.validate.outputs.key == 'reelcast-api'
+    uses: ./.github/workflows/api-tests.yml
+    with:
+      sha: ${{ needs.validate.outputs.sha }}
+    secrets:
+      CI_CHECKOUT_TOKEN: ${{ secrets.CI_CHECKOUT_TOKEN }}
+
+  ui:
+    needs: validate
+    if: needs.validate.outputs.key == 'reelcast-ui'
+    uses: ./.github/workflows/ui-tests.yml
+    with:
+      sha: ${{ needs.validate.outputs.sha }}
+    secrets:
+      CI_CHECKOUT_TOKEN: ${{ secrets.CI_CHECKOUT_TOKEN }}
+
+  report:
+    needs: [validate, api, ui]
+    if: always() && needs.validate.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Post commit status on the private PR head
+        env:
+          GH_TOKEN: ${{ secrets.CI_STATUS_TOKEN }}
+          KEY: ${{ needs.validate.outputs.key }}
+          REPO: ${{ needs.validate.outputs.repo }}
+          PR_NUMBER: ${{ needs.validate.outputs.pr_number }}
+          SHA: ${{ needs.validate.outputs.sha }}
+          API_RESULT: ${{ needs.api.result }}
+          UI_RESULT: ${{ needs.ui.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash scripts/report-status.sh

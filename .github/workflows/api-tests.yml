@@ -1,0 +1,129 @@
+# Reusable: full test suite of reelcast-api at an exact commit. Mirrors main.yml of that repo.
+# Changes from the original: no artifact uploads (source must not reach public artifacts);
+# pytest prints one line per failure (no source excerpts); checkout is read-only and does not keep credentials.
+name: reelcast-api tests
+
+on:
+  workflow_call:
+    inputs:
+      sha:
+        required: true
+        type: string
+    secrets:
+      CI_CHECKOUT_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: reelcastindia-com/reelcast-api
+          ref: ${{ inputs.sha }}
+          token: ${{ secrets.CI_CHECKOUT_TOKEN }}
+          persist-credentials: false
+      - name: Scan for secrets
+        run: docker run --rm -v "$PWD:/repo" -w /repo zricethezav/gitleaks:latest detect --source . --no-git --redact --verbose
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+      - run: npm ci
+      - name: Compile TypeScript
+        run: npm run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r docker/admin/requirements.txt -r docker/scraper/requirements.txt pytest
+      - name: Admin gateway tests
+        run: python -m pytest --tb=line docker/admin/test_quality.py docker/admin/test_digests.py docker/admin/test_originals.py
+      - name: Scraper tests
+        run: cd docker/scraper && python -m pytest --tb=line test_app.py
+
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [unit, services]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: reelcastindia-com/reelcast-api
+          ref: ${{ inputs.sha }}
+          token: ${{ secrets.CI_CHECKOUT_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install video tools
+        if: matrix.suite == 'services'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npm run test:${{ matrix.suite }}
+
+  admin-frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: reelcastindia-com/reelcast-api
+          ref: ${{ inputs.sha }}
+          token: ${{ secrets.CI_CHECKOUT_TOKEN }}
+          persist-credentials: false
+      - name: Build admin image
+        run: docker build -t reelcast-admin-ci apps/admin
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Verify the admin frontend
+        working-directory: apps/admin
+        run: |
+          bun install --frozen-lockfile
+          bun run typecheck:ratchet
+          bun run lint:ci
+          bun run test
+          bun run build
+          bun x playwright install --with-deps chromium
+          bun run test:e2e
+
+  admin-stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: reelcastindia-com/reelcast-api
+          ref: ${{ inputs.sha }}
+          token: ${{ secrets.CI_CHECKOUT_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: npm ci
+      - run: python -m pip install -r docker/admin/requirements.txt
+      - name: Build the admin app and install the browser
+        working-directory: apps/admin
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+          bun x playwright install --with-deps chromium
+      - name: Admin UI against the real gateway, backend and Postgres
+        run: PYTHON=python bash scripts/test-e2e-stack.sh
