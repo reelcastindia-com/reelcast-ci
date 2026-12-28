@@ -6,7 +6,7 @@ No values are stored in this repository. Names only.
 
 | Token | Stored in | Repositories | Permission | Used by |
 |---|---|---|---|---|
-| `CI_DISPATCH_TOKEN` | each private repo's Actions secrets | `reelcast-ci` only | Contents: write (required by repository_dispatch) | trigger workflows in the private repo |
+| GitHub CLI login | external relay host | source repos and reelcast-ci | Read current refs and dispatch central CI | Signed webhook relay |
 | `CI_CHECKOUT_TOKEN` | `reelcast-ci` Actions secrets | the three private repos | Contents: read | checkout step in each test workflow |
 | `CI_STATUS_TOKEN` | `reelcast-ci` Actions secrets | the three private repos | Commit statuses: write, Pull requests: read | report job only |
 

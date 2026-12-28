@@ -12,23 +12,21 @@ not spend their own minutes on test runs.
 | `reelcast-ui` | reelcastindia-com/reelcast-ui | `master` | unit tests and Chromium site suite |
 | `reelcast-studio` | reelcastindia-com/reelcast-studio | `main` | python (ruff, mypy, import-linter, pytest, MCP, migrations, OpenAPI), web (types, lint, build), compose smoke test |
 
-The old test workflows in reelcast-api and reelcast-ui were removed once the central pipeline was validated.
-AI review workflows stay in their private repos.
+Private Actions is disabled for all three repos. Central CI runs the tests and advisory PR reviews.
 
 ## Triggers
 
-Each private repo has one trigger workflow, `ci-dispatch.yml`, and one, `ci-dispatch-main.yml`.
-
-- **Pull requests** (`ci-dispatch.yml`): sends `reelcast-pr` for opened, reopened, synchronized and
-  ready-for-review same-repo, non-draft PRs.
-- **Pushes to the default branch** (`ci-dispatch-main.yml`): sends `reelcast-push` with PR number 0. Also
-  runs by hand (`workflow_dispatch`), but only from a branch that holds the file.
+Signed repository webhooks feed the external relay. It verifies the current GitHub head
+before sending `reelcast-pr` for opened, reopened, synchronized and ready-for-review
+same-repo, non-draft PRs, or `reelcast-push` with PR number 0 for default-branch pushes.
+The relay builds and deploys UI master to Cloudflare after checking the matching
+successful central run. Production credentials stay on the deployment host.
 
 ## Event flow
 
 ```
 PR event or push to default branch
-  -> trigger workflow in the private repo
+  -> signed webhook and external relay
   -> repository_dispatch to reelcast-ci with five payload fields only
   -> route.yml validates the payload (repo allowlist, SHA, refs, and PR number or push rules)
   -> the matching reusable workflow checks out the private repo at the exact commit (read-only token)
