@@ -57,11 +57,12 @@ newer push to the same default branch cancels the older one, so superseded runs 
 
 ## Restore tests
 
-`restore-test.yml` runs every Monday 23:00 UTC, or by hand. It restores the newest database backups of reelcast-api
+`restore-test.yml` runs daily, 30 minutes after each backup (reelcast-api 22:15 UTC, reelcast-studio 08:00 UTC), or by
+hand, and fails when the newest backup was uploaded more than 24 hours ago. It restores the newest database backups of reelcast-api
 (ott-ingest, Huginn) and reelcast-studio from R2 into throwaway Postgres containers. It is not dispatched by a private
 repo and checks out no private code. The logs print only the database name and OK or FAILED; details go to the alert
 webhooks. GitHub disables schedules in a public repository after 60 days without a commit, so re-enable it under Actions
-if the Monday message stops.
+if the daily messages stop.
 
 ## Privacy rules
 

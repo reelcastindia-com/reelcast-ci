@@ -88,7 +88,7 @@ Run titles verified: `reelcast-api PR #n`, `reelcast-api main push`, `reelcast-u
 
 ## Uncommitted work in this checkout (not part of this record)
 
-- `.github/workflows/restore-test.yml`, `scripts/restore-test.sh`: weekly restore test for the API and Studio
+- `.github/workflows/restore-test.yml`, `scripts/restore-test.sh`: daily restore test for the API and Studio
   database backups in R2. Added by another session. Not committed.
 - Edits to `docs/architecture.md` and `docs/secrets-and-permissions.md` that describe that restore test. Not committed.
 

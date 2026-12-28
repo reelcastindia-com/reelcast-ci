@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Weekly proof that the newest database backups in R2 restore: restore-test.sh <api|studio>
+# Daily proof that the newest database backups in R2 restore: restore-test.sh <api|studio>
 #
-# For each database: download the newest daily dump, fail if it is more than 2 days old (backups stopped), restore it
-# into a throwaway Postgres (no network, one transaction) and send pass or fail to the alert webhook.
+# For each database: download the newest daily dump, fail if it was uploaded more than 24 hours ago (the last backup
+# did not happen), restore it into a throwaway Postgres (no network, one transaction) and send pass or fail to the alert webhook.
 #
 # THIS REPOSITORY IS PUBLIC, SO ITS LOGS ARE TOO. Print only the database name and OK or FAILED. File names, sizes and
 # database errors (which can quote rows) go to the webhook only.
@@ -36,13 +36,15 @@ r2() {
 
 # test_one <name> <database user and name> <postgres image> <list prefix> <daily key pattern>
 test_one() {
-  local name=$1 db=$2 image=$3 prefix=$4 pattern=$5 key stamp age roles role output started tries=0 totals
+  local name=$1 db=$2 image=$3 prefix=$4 pattern=$5 key uploaded age roles role output started tries=0 totals
   key=$(r2 "?list-type=2&prefix=$prefix" | grep -o '<Key>[^<]*</Key>' | sed 's/<[^>]*>//g' |
     grep -E "$pattern" | sort | tail -n 1)
   [[ -n $key ]] || { bad "$name" "no daily backup found in R2 (or R2 refused the token)"; return; }
-  stamp=$(grep -oE '[0-9]{4}-?[0-9]{2}-?[0-9]{2}' <<<"$key" | tail -n 1 | tr -d '-')
-  age=$(python3 -c 'import datetime as d,sys; print((d.datetime.now(d.timezone.utc).date()-d.datetime.strptime(sys.argv[1],"%Y%m%d").date()).days)' "$stamp")
-  ((age <= 2)) || { bad "$name" "the newest backup $key is $age days old"; return; }
+  # The daily run starts 30 minutes after the backup, so a missed backup leaves one that is over a day old.
+  uploaded=$(r2 "/$key" --head | tr -d '\r' | sed -n 's/^[Ll]ast-[Mm]odified: //p')
+  age=$(python3 -c 'import email.utils as e,sys,time; print(int((time.time()-e.parsedate_to_datetime(sys.argv[1]).timestamp())//3600))' "$uploaded" 2>/dev/null) ||
+    { bad "$name" "could not read the upload time of $key"; return; }
+  ((age < 24)) || { bad "$name" "no new backup: $key was uploaded $age hours ago"; return; }
   r2 "/$key" -o "$WORK/dump" || { bad "$name" "could not download $key"; return; }
 
   docker rm -f "$CONTAINER" >/dev/null 2>&1
@@ -92,7 +94,7 @@ if [[ ${NO_NOTIFY:-0} != 1 ]]; then
   [[ $FAILED == 0 ]] && verdict=passed || verdict=FAILED
   [[ $target == api ]] && title=ReelCast || title=Studio
   payload=$(python3 -c 'import json,sys; print(json.dumps({"text": sys.argv[1], "content": sys.argv[1]}))' \
-    "$title weekly restore test $verdict"$'\n'"$REPORT")
+    "$title daily restore test $verdict"$'\n'"$REPORT")
   printf 'url = "%s"\n' "${WEBHOOK_URL:-}" |
     curl -K - -sS --fail --max-time 30 -o /dev/null -H 'Content-Type: application/json' -d "$payload" 2>/dev/null ||
     { echo "The alert message was not sent"; exit 2; }
