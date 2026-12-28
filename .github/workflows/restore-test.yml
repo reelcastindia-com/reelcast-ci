@@ -1,11 +1,12 @@
-# Weekly: the newest database backups in R2 restore (scripts/restore-test.sh). Public logs: pass or fail only; the
+# Daily, 30 minutes after each backup: the newest database backups in R2 restore (scripts/restore-test.sh). Public logs: pass or fail only; the
 # details go to each app's alert webhook. No artifacts, and the dumps are deleted with the runner.
 # GitHub disables schedules in a public repository after 60 days without a commit.
 name: Restore tests
 
 on:
   schedule:
-    - cron: "0 23 * * 1" # Monday 23:00 UTC
+    - cron: "15 22 * * *" # reelcast-api: its backup runs 21:45 UTC (03:15 IST)
+    - cron: "0 8 * * *" # reelcast-studio: its backup runs 07:30 UTC (13:00 IST)
   workflow_dispatch:
 
 permissions:
@@ -14,6 +15,7 @@ permissions:
 jobs:
   api:
     name: reelcast-api databases
+    if: github.event_name != 'schedule' || github.event.schedule == '15 22 * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -31,6 +33,7 @@ jobs:
 
   studio:
     name: reelcast-studio database
+    if: github.event_name != 'schedule' || github.event.schedule == '0 8 * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
