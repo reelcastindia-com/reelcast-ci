@@ -1,6 +1,8 @@
 # Entry point. A private repo sends a repository_dispatch (type reelcast-pr) with five fields.
 # Nothing from the payload is run as a command: values reach shell steps only through env vars.
 name: Route PR test runs
+# Display label only, so each run shows its repo and PR in the Actions list.
+run-name: "${{ github.event.client_payload.repo }} PR #${{ github.event.client_payload.pr_number }}"
 
 on:
   repository_dispatch:
@@ -53,8 +55,17 @@ jobs:
     secrets:
       CI_CHECKOUT_TOKEN: ${{ secrets.CI_CHECKOUT_TOKEN }}
 
+  studio:
+    needs: validate
+    if: needs.validate.outputs.key == 'reelcast-studio'
+    uses: ./.github/workflows/studio-tests.yml
+    with:
+      sha: ${{ needs.validate.outputs.sha }}
+    secrets:
+      CI_CHECKOUT_TOKEN: ${{ secrets.CI_CHECKOUT_TOKEN }}
+
   report:
-    needs: [validate, api, ui]
+    needs: [validate, api, ui, studio]
     if: always() && needs.validate.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -71,5 +82,6 @@ jobs:
           SHA: ${{ needs.validate.outputs.sha }}
           API_RESULT: ${{ needs.api.result }}
           UI_RESULT: ${{ needs.ui.result }}
+          STUDIO_RESULT: ${{ needs.studio.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: bash scripts/report-status.sh

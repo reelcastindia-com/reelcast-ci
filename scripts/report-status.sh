@@ -12,6 +12,7 @@ fi
 case "$KEY" in
   reelcast-api) result="$API_RESULT" ;;
   reelcast-ui) result="$UI_RESULT" ;;
+  reelcast-studio) result="$STUDIO_RESULT" ;;
   *) echo "Unknown key ${KEY}" >&2; exit 1 ;;
 esac
 

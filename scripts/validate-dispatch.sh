@@ -6,6 +6,7 @@ set -euo pipefail
 case "${REPO:-}" in
   reelcastindia-com/reelcast-api) key=reelcast-api ;;
   reelcastindia-com/reelcast-ui) key=reelcast-ui ;;
+  reelcastindia-com/reelcast-studio) key=reelcast-studio ;;
   *) echo "Repository not in the allowlist" >&2; exit 1 ;;
 esac
 

@@ -1,0 +1,136 @@
+# Reusable: reelcast-studio tests at an exact commit. Mirrors the test jobs of Studio's old CircleCI
+# config (python, web, compose smoke). AI review is not migrated; it stays in the private repo.
+# Privacy: no artifact uploads; tool output is kept to file names, counts and one-line messages.
+name: reelcast-studio tests
+
+on:
+  workflow_call:
+    inputs:
+      sha:
+        required: true
+        type: string
+    secrets:
+      CI_CHECKOUT_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: studio
+          POSTGRES_PASSWORD: studio
+          POSTGRES_DB: studio
+        ports:
+          - 55433:5432
+        options: >-
+          --health-cmd "pg_isready -U studio -d studio"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 56380:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: reelcastindia-com/reelcast-studio
+          ref: ${{ inputs.sha }}
+          token: ${{ secrets.CI_CHECKOUT_TOKEN }}
+          persist-credentials: false
+      - name: Install uv
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Sync Python dependencies
+        run: uv sync --frozen
+      - name: Lint, format, typecheck, imports, tests
+        run: |
+          uv run ruff check --output-format concise .
+          uv run ruff format --check .
+          uv run mypy .
+          uv run lint-imports
+          uv run pytest -q --tb=line
+      - name: MCP server (own environment, ADR-034)
+        run: |
+          uv run --project apps/mcp --with mypy mypy --config-file apps/mcp/pyproject.toml --strict --ignore-missing-imports apps/mcp/src
+          uv run --project apps/mcp pytest apps/mcp -q --tb=line
+      - name: Migrations match the models
+        env:
+          DATABASE_URL: postgresql+psycopg://studio:studio@127.0.0.1:55433/studio
+        run: uv run alembic -c database/alembic.ini check
+      - name: Committed OpenAPI is current
+        run: |
+          uv run studio-openapi > "$RUNNER_TEMP/openapi.json"
+          cmp -s "$RUNNER_TEMP/openapi.json" apps/web/src/api/openapi.json \
+            || { echo "::error::committed OpenAPI spec is out of date"; exit 1; }
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: reelcastindia-com/reelcast-studio
+          ref: ${{ inputs.sha }}
+          token: ${{ secrets.CI_CHECKOUT_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install pnpm and dependencies
+        working-directory: apps/web
+        run: |
+          sudo corepack enable || npm install -g pnpm
+          pnpm install --frozen-lockfile
+      - name: Generated API types, typecheck, lint, build
+        working-directory: apps/web
+        run: |
+          pnpm gen:api
+          git diff --quiet -- src/api/schema.d.ts \
+            || { echo "::error::generated API types are out of date"; exit 1; }
+          pnpm typecheck
+          pnpm lint
+          pnpm build
+
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: reelcastindia-com/reelcast-studio
+          ref: ${{ inputs.sha }}
+          token: ${{ secrets.CI_CHECKOUT_TOKEN }}
+          persist-credentials: false
+      - name: Write a throwaway .env with random passwords
+        run: |
+          echo "STUDIO_SMOKE_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+          sed -e "s|^STUDIO_POSTGRES_PASSWORD=.*|STUDIO_POSTGRES_PASSWORD=$(openssl rand -hex 24)|" \
+              -e "s|^STUDIO_REDIS_PASSWORD=.*|STUDIO_REDIS_PASSWORD=$(openssl rand -hex 24)|" \
+              -e "s|^STUDIO_MEDIA_CPUS=.*|STUDIO_MEDIA_CPUS=2|" \
+              .env.example > .env
+      - name: Start compose stack and run smoke test
+        run: |
+          docker compose up -d --build --wait --wait-timeout 300
+          printf '%s\n' "$STUDIO_SMOKE_PASSWORD" | docker compose exec -T studio-api studio-add-user rama --name Rama
+          SMOKE_QUICK=1 scripts/smoke.sh
+      - name: History survives down and up
+        run: |
+          before=$(docker compose exec -T studio-postgres psql -U studio -d studio -tAc "select count(*) from job_event")
+          docker compose down
+          docker compose up -d --wait --wait-timeout 300
+          after=$(docker compose exec -T studio-postgres psql -U studio -d studio -tAc "select count(*) from job_event")
+          echo "events before=$before after=$after"
+          [ "$before" -gt 0 ] && [ "$before" = "$after" ]
+      - name: Tear down compose stack
+        if: always()
+        run: docker compose down -v
