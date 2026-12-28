@@ -4,9 +4,9 @@
 set -euo pipefail
 
 case "${REPO:-}" in
-  reelcastindia-com/reelcast-api) key=reelcast-api ;;
-  reelcastindia-com/reelcast-ui) key=reelcast-ui ;;
-  reelcastindia-com/reelcast-studio) key=reelcast-studio ;;
+  reelcastindia-com/reelcast-api) key=reelcast-api; default_branch=main ;;
+  reelcastindia-com/reelcast-ui) key=reelcast-ui; default_branch=master ;;
+  reelcastindia-com/reelcast-studio) key=reelcast-studio; default_branch=main ;;
   *) echo "Repository not in the allowlist" >&2; exit 1 ;;
 esac
 
@@ -20,9 +20,9 @@ case "${EVENT_TYPE:-}" in
     kind=pr
     ;;
   reelcast-push)
-    # A push to main: no PR, so the number must be 0 and both refs must be main.
+    # A push to the repo's default branch: no PR, so the number must be 0 and both refs must be that branch.
     [[ "${PR_NUMBER:-}" == "0" ]] || { echo "push event must carry pr_number 0" >&2; exit 1; }
-    [[ "${HEAD_REF:-}" == "main" && "${BASE_REF:-}" == "main" ]] || { echo "push event must be for main" >&2; exit 1; }
+    [[ "${HEAD_REF:-}" == "$default_branch" && "${BASE_REF:-}" == "$default_branch" ]] || { echo "push event must be for the default branch" >&2; exit 1; }
     kind=push
     ;;
   *) echo "Unknown event type" >&2; exit 1 ;;
