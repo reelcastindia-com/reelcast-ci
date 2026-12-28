@@ -28,7 +28,9 @@ jobs:
           token: ${{ secrets.CI_CHECKOUT_TOKEN }}
           persist-credentials: false
       - name: Scan for secrets
-        run: docker run --rm -v "$PWD:/repo" -w /repo zricethezav/gitleaks:latest detect --source . --no-git --redact --verbose
+        # No --verbose: a false positive reports file and rule only, never the matching line.
+        # Source is mounted read-only and the container has no network.
+        run: docker run --rm --network none -v "$PWD:/repo:ro" -w /repo zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f detect --source . --no-git --redact
       - uses: actions/setup-node@v4
         with:
           node-version: 24
