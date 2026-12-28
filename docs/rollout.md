@@ -4,7 +4,23 @@ Record of how the centralised CI was built and verified, 2026-12-28. Design: [ar
 Tokens and permissions: [secrets-and-permissions.md](secrets-and-permissions.md). Runbooks: [setup.md](setup.md),
 [onboarding.md](onboarding.md), [troubleshooting.md](troubleshooting.md), [minutes.md](minutes.md).
 
-## Goal
+## Current verification
+
+The initial workflow migration below is historical. The current path uses Cloudflare webhooks and public CI. Private Actions and the Mac relay are disabled. [PR #9](https://github.com/reelcastindia-com/reelcast-ci/pull/9) added pending status after validation.
+
+| Repository | Pending to success | Intentional test failure |
+|---|---|---|
+| API | [PR #177](https://github.com/reelcastindia-com/reelcast-ci/actions/runs/52326816561) | [PR #178](https://github.com/reelcastindia-com/reelcast-ci/actions/runs/52328886610) |
+| UI | [PR #88](https://github.com/reelcastindia-com/reelcast-ci/actions/runs/52326817163) | [PR #89](https://github.com/reelcastindia-com/reelcast-ci/actions/runs/52328219770) |
+| Studio | [PR #61](https://github.com/reelcastindia-com/reelcast-ci/actions/runs/52326816913) | [PR #62](https://github.com/reelcastindia-com/reelcast-ci/actions/runs/52328888395) |
+
+All six dummy PRs were closed without merging. The three failure probes showed a red X and Checks failed. The [UI merge run](https://github.com/reelcastindia-com/reelcast-ci/actions/runs/52313951436) passed before Cloudflare deployed the merge SHA. The [manual restore run](https://github.com/reelcastindia-com/reelcast-ci/actions/runs/52295749906) passed Studio and Huginn and failed ott-ingest. Restore verification remains separate from PR CI.
+
+## Original migration
+
+The entries below describe the initial rollout only. For current settings use [setup](setup.md) and [architecture](architecture.md).
+
+### Goal
 
 Run the tests of three private repos on GitHub-hosted runners of this public repo, so their Actions minutes are not
 used. Each commit still gets a status in its private repo.

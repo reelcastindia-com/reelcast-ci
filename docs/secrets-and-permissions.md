@@ -6,16 +6,18 @@ No values are stored in this repository. Names only.
 
 | Token | Stored in | Repositories | Permission | Used by |
 |---|---|---|---|---|
-| GitHub CLI login | external relay host | source repos and reelcast-ci | Read current refs and dispatch central CI | Signed webhook relay |
+| Relay GitHub App | Cloudflare Worker | three sources and reelcast-ci | Contents write, Actions read, PR read, statuses read | Scoped installation tokens for source reads, central dispatch and deployment checks |
 | `CI_CHECKOUT_TOKEN` | `reelcast-ci` Actions secrets | the three private repos | Contents: read | checkout step in each test workflow |
 | `CI_STATUS_TOKEN` | `reelcast-ci` Actions secrets | the three private repos | Commit statuses: write, Pull requests: read | pending and final status steps |
 
-No token is passed to test commands. The status token is used after validation and after tests finish.
+The relay uses `APP_ID`, `APP_KEY`, `INSTALLATION_ID` and separate `HOOK_API`, `HOOK_UI` and `HOOK_STUDIO` secrets. Source reads use read permissions, dispatch uses contents write on central CI, and run verification uses Actions read on central CI. Workers Builds owns its separate deployment token.
+
+The review job uses `CI_REVIEW_TOKEN` for pull request comments and `VERCEL_AI_GATEWAY_API_KEY` for model requests. No token is passed to test commands. The status token is used after validation and after tests finish.
 
 ## Repository settings (reelcast-ci)
 
 - Default workflow token permissions: read (set 2026-12-28).
-- Branch protection: not configured, by owner decision.
+- Central main requires a PR. GitHub Free does not support required checks on the private source repos.
 - Actions from outside collaborators: require approval.
 
 ## Restore test secrets (`reelcast-ci` Actions secrets)
