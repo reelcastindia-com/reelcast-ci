@@ -66,6 +66,25 @@ jobs:
     secrets:
       CI_CHECKOUT_TOKEN: ${{ secrets.CI_CHECKOUT_TOKEN }}
 
+  rejected:
+    # Runs only when validation failed: posts an error status on the commit, if the payload names a valid one.
+    needs: validate
+    if: ${{ failure() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Post error status for a rejected payload
+        env:
+          GH_TOKEN: ${{ secrets.CI_STATUS_TOKEN }}
+          EVENT_TYPE: ${{ github.event.action }}
+          REPO: ${{ github.event.client_payload.repo }}
+          HEAD_SHA: ${{ github.event.client_payload.head_sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash scripts/report-rejection.sh
+
   report:
     needs: [validate, api, ui, studio]
     # Skip the report when the run was cancelled (a newer push superseded it), so an old commit gets no status.

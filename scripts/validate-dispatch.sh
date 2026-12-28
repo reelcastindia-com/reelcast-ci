@@ -11,8 +11,9 @@ case "${REPO:-}" in
 esac
 
 [[ "${HEAD_SHA:-}" =~ ^[0-9a-f]{40}$ ]] || { echo "Head SHA is not 40 hex characters" >&2; exit 1; }
-[[ "${HEAD_REF:-}" =~ ^[A-Za-z0-9._/-]{1,200}$ ]] || { echo "Head ref has unexpected characters" >&2; exit 1; }
-[[ "${BASE_REF:-}" =~ ^[A-Za-z0-9._/-]{1,200}$ ]] || { echo "Base ref has unexpected characters" >&2; exit 1; }
+# Git allows @ # + = in branch names. Refs are only compared or displayed, never run, so these are safe.
+[[ "${HEAD_REF:-}" =~ ^[A-Za-z0-9._/@#+=-]{1,200}$ ]] || { echo "Head ref has unexpected characters" >&2; exit 1; }
+[[ "${BASE_REF:-}" =~ ^[A-Za-z0-9._/@#+=-]{1,200}$ ]] || { echo "Base ref has unexpected characters" >&2; exit 1; }
 
 case "${EVENT_TYPE:-}" in
   reelcast-pr)
