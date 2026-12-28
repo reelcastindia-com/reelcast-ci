@@ -39,6 +39,17 @@ jobs:
           HEAD_REF: ${{ github.event.client_payload.head_ref }}
           BASE_REF: ${{ github.event.client_payload.base_ref }}
         run: bash scripts/validate-dispatch.sh
+      - name: Mark the current PR head pending
+        if: steps.check.outputs.kind == 'pr'
+        env:
+          GH_TOKEN: ${{ secrets.CI_STATUS_TOKEN }}
+          KEY: ${{ steps.check.outputs.key }}
+          KIND: ${{ steps.check.outputs.kind }}
+          REPO: ${{ steps.check.outputs.repo }}
+          PR_NUMBER: ${{ steps.check.outputs.pr_number }}
+          SHA: ${{ steps.check.outputs.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash scripts/report-status.sh pending
 
   api:
     needs: validate

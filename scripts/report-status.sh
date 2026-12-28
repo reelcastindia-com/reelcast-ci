@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Posts a commit status on the private PR head SHA. Runs only in the report job, which is the only
-# step that sees CI_STATUS_TOKEN (passed as GH_TOKEN). Skips reporting if the PR head has moved on.
+# Publish pending after validation and the final result after tests.
+# Both updates use the same context and skip superseded PR heads.
 set -euo pipefail
 
 if [[ "$KIND" == "pr" ]]; then
@@ -15,14 +15,19 @@ else
   context="ci/${KEY}-main"
 fi
 
-case "$KEY" in
-  reelcast-api) result="$API_RESULT" ;;
-  reelcast-ui) result="$UI_RESULT" ;;
-  reelcast-studio) result="$STUDIO_RESULT" ;;
-  *) echo "Unknown key ${KEY}" >&2; exit 1 ;;
-esac
+if [[ "${1:-}" == pending && "$KIND" == pr ]]; then
+  result=pending
+else
+  case "$KEY" in
+    reelcast-api) result="$API_RESULT" ;;
+    reelcast-ui) result="$UI_RESULT" ;;
+    reelcast-studio) result="$STUDIO_RESULT" ;;
+    *) echo "Unknown key ${KEY}" >&2; exit 1 ;;
+  esac
+fi
 
 case "$result" in
+  pending) state=pending; text="Central CI is running" ;;
   success) state=success; text="All checks passed" ;;
   failure) state=failure; text="Checks failed" ;;
   cancelled) state=error; text="Run was cancelled" ;;

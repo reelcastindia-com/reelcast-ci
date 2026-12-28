@@ -8,10 +8,9 @@ No values are stored in this repository. Names only.
 |---|---|---|---|---|
 | GitHub CLI login | external relay host | source repos and reelcast-ci | Read current refs and dispatch central CI | Signed webhook relay |
 | `CI_CHECKOUT_TOKEN` | `reelcast-ci` Actions secrets | the three private repos | Contents: read | checkout step in each test workflow |
-| `CI_STATUS_TOKEN` | `reelcast-ci` Actions secrets | the three private repos | Commit statuses: write, Pull requests: read | report job only |
+| `CI_STATUS_TOKEN` | `reelcast-ci` Actions secrets | the three private repos | Commit statuses: write, Pull requests: read | pending and final status steps |
 
-Rules: no token is passed to test commands. The status token is used only in the report job, after tests
-finish. A GitHub App is preferred over personal tokens if it is set up later.
+No token is passed to test commands. The status token is used after validation and after tests finish.
 
 ## Repository settings (reelcast-ci)
 
