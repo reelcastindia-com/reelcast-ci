@@ -1,7 +1,7 @@
 # Troubleshooting
 
-- **No run appears:** check the trigger workflow ran in the private repo, and that its `CI_DISPATCH_TOKEN`
-  is valid and scoped to reelcast-ci.
+- **No run appears:** check the repository webhook delivery, relay host and GitHub CLI authentication.
+  Redeliver a failed event from the repository webhook settings.
 - **Run fails at validate:** the log names the rule that failed (allowlisted repo, SHA format, refs, PR or
   push rules). A push must name the repo's default branch.
 - **Status step fails with 403:** `CI_STATUS_TOKEN` needs Commit statuses: write and Pull requests: read,
