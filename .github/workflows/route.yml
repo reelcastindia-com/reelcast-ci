@@ -2,7 +2,7 @@
 # Nothing from the payload is run as a command: values reach shell steps only through env vars.
 name: Route PR test runs
 # Display label only, so each run shows its repo and PR in the Actions list.
-run-name: "${{ github.event.client_payload.repo }} ${{ github.event.client_payload.pr_number == 0 && 'main push' || format('PR #{0}', github.event.client_payload.pr_number) }}"
+run-name: "${{ github.event.client_payload.repo }} ${{ github.event.client_payload.pr_number == 0 && format('{0} push', github.event.client_payload.head_ref) || format('PR #{0}', github.event.client_payload.pr_number) }}"
 
 on:
   repository_dispatch:
