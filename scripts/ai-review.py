@@ -61,8 +61,9 @@ def git(*args: str) -> subprocess.CompletedProcess:
 
 def get_diff(base_ref: str, excludes: list[str]) -> str:
     """Diff of the checked-out PR head against the base branch, filtered."""
-    # The checkout is fetch-depth 0, so origin/<base> exists. Refetch to be sure it is current.
-    git("fetch", "--quiet", "origin", f"{base_ref}:refs/remotes/origin/{base_ref}")
+    # The workflow checks out with fetch-depth 0 and the checkout token, which fetches every branch.
+    # Do not fetch here: persist-credentials is false, so a plain git fetch has no credentials.
+    git("rev-parse", "--verify", "--quiet", f"origin/{base_ref}^{{commit}}")
     proc = git("diff", "--no-renames", f"origin/{base_ref}...HEAD", "--", ".", *excludes)
     return proc.stdout
 
