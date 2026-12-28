@@ -13,7 +13,7 @@ not spend their own minutes on test runs.
 | `reelcast-studio` | reelcastindia-com/reelcast-studio | `main` | python (ruff, mypy, import-linter, pytest, MCP, migrations, OpenAPI), web (types, lint, build), compose smoke test |
 
 The old test workflows in reelcast-api and reelcast-ui were removed once the central pipeline was validated.
-AI review workflows and the restore test stay in their private repos.
+AI review workflows stay in their private repos.
 
 ## Triggers
 
@@ -54,6 +54,14 @@ Five fields and nothing else: `repo` (full name), `pr_number` (integer; 0 for a 
 
 The group is `ci-<repo>-<pr_number>`, with `cancel-in-progress: true`. Parallel PRs run in parallel. A
 newer push to the same default branch cancels the older one, so superseded runs show as cancelled.
+
+## Restore tests
+
+`restore-test.yml` runs every Monday 23:00 UTC, or by hand. It restores the newest database backups of reelcast-api
+(ott-ingest, Huginn) and reelcast-studio from R2 into throwaway Postgres containers. It is not dispatched by a private
+repo and checks out no private code. The logs print only the database name and OK or FAILED; details go to the alert
+webhooks. GitHub disables schedules in a public repository after 60 days without a commit, so re-enable it under Actions
+if the Monday message stops.
 
 ## Privacy rules
 

@@ -1,0 +1,47 @@
+# Weekly: the newest database backups in R2 restore (scripts/restore-test.sh). Public logs: pass or fail only; the
+# details go to each app's alert webhook. No artifacts, and the dumps are deleted with the runner.
+# GitHub disables schedules in a public repository after 60 days without a commit.
+name: Restore tests
+
+on:
+  schedule:
+    - cron: "0 23 * * 1" # Monday 23:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: reelcast-api databases
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restore the newest backups
+        env:
+          R2_ENDPOINT: ${{ secrets.BACKUP_R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.API_BACKUP_R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.API_BACKUP_R2_READ_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.API_BACKUP_R2_READ_SECRET_ACCESS_KEY }}
+          WEBHOOK_URL: ${{ secrets.API_ALERT_WEBHOOK_URL }}
+        run: bash scripts/restore-test.sh api
+
+  studio:
+    name: reelcast-studio database
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restore the newest backup
+        env:
+          R2_ENDPOINT: ${{ secrets.BACKUP_R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.STUDIO_BACKUP_R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.STUDIO_BACKUP_R2_READ_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.STUDIO_BACKUP_R2_READ_SECRET_ACCESS_KEY }}
+          WEBHOOK_URL: ${{ secrets.STUDIO_ALERT_WEBHOOK_URL }}
+        run: bash scripts/restore-test.sh studio
